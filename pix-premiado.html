@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pix Premiado</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <style>
+        :root {
+            --primary-color: #4e54c8;
+            --secondary-color: #8f94fb;
+            --accent-color: #ff6b6b;
+            --light-color: #f8f9fa;
+            --dark-color: #343a40;
+        }
+        
+        body {
+            background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+            color: #333;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+        }
+        
+        .container-main {
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            margin-top: 30px;
+            margin-bottom: 30px;
+            padding: 25px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+        
+        .header::after {
+            content: '';
+            display: block;
+            width: 100px;
+            height: 4px;
+            background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+            margin: 15px auto;
+            border-radius: 2px;
+        }
+        
+        .pix-box {
+            background: linear-gradient(to right, #f3f4f6, #e5e7eb);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border-left: 5px solid var(--primary-color);
+        }
+        
+        .value-box {
+            background-color: var(--light-color);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+        
+        .winners-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .winner-item {
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid var(--accent-color);
+            transition: transform 0.2s;
+        }
+        
+        .winner-item:hover {
+            transform: translateX(5px);
+            background-color: #e9ecef;
+        }
+        
+        .admin-section {
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 30px;
+            display: none;
+        }
+        
+        .participants-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .btn-pix {
+            background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+            color: white;
+            border: none;
+            transition: all 0.3s;
+        }
+        
+        .btn-pix:hover {
+            background: linear-gradient(to right, var(--secondary-color), var(--primary-color));
+            transform: translateY(-2px);
+            color: white;
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .logo {
+            font-weight: 700;
+            font-size: 28px;
+            background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background-color: #4caf50;
+            color: white;
+            border-radius: 5px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            z-index: 1000;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container container-main">
+        <div class="header">
+            <div class="logo">PIX PREMIADO</div>
+            <p class="text-muted">Teste a sua sorte</p>
+        </div>
+        
+        <div class="notification" id="notification"></div>
+        
+        <!-- Área Pública (Cliente) -->
+        <div id="public-area">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="pix-box">
+                        <h4><i class="fas fa-key"></i> Chave PIX</h4>
+                        <div class="mb-3">
+                            <label for="ticket-qty" class="form-label">Quantas cotas deseja comprar?</label>
+                            <input type="number" min="1" class="form-control" id="ticket-qty" placeholder="Digite a quantidade" required>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-bold">Valor total:</span>
+                            <span id="total-value" class="fs-5 text-success">R$ --,--</span>
+                        </div>
+                        <button class="btn btn-success w-100 mb-2" id="buy-tickets-btn" style="display:none;">
+                            <i class="fas fa-shopping-cart"></i> Comprar cotas
+                        </button>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <p id="pix-key" class="fs-5 mb-0">Carregando...</p>
+                            <button class="btn btn-sm btn-pix" id="copy-pix" style="display:none;">
+                                <i class="fas fa-copy"></i> Copiar
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="value-box">
+                        <h4><i class="fas fa-tag"></i> Valor da Cota</h4>
+                        <p id="ticket-value" class="fs-3 fw-bold text-primary">R$ --,--</p>
+                        <h5 class="mt-3"><i class="fas fa-gift"></i> Valor do Prêmio</h5>
+                        <p id="prize-value-public" class="fs-5 fw-bold text-success">R$ --,--</p>
+                    </div>
+                    
+                    <div class="card mb-4">
+                        <div class="card-header bg-primary text-white">
+                            <i class="fas fa-info-circle"></i> Instruções
+                        </div>
+                        <div class="card-body">
+                            <ol>
+                                <li>Copie a chave PIX acima</li>
+                                <li>Efetue o pagamento no valor exato da cota</li>
+                                <li>Envie o comprovante para o WhatsApp:</li>
+                            </ol>
+                            <p class="mb-1 fw-bold text-primary">Clique aqui para enviar o comp.</p>
+                            <div class="alert alert-info mt-3">
+                                <i class="fab fa-whatsapp"></i>
+                                <strong>
+                                    <a id="admin-whatsapp-link" href="#" target="_blank" style="text-decoration:none;">
+                                        <span id="admin-whatsapp">(número do administrador)</span>
+                                    </a>
+                                </strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header bg-warning text-dark">
+                            <i class="fas fa-ticket-alt"></i> Minhas Cotas
+                        </div>
+                        <div class="card-body">
+                            <div id="client-tickets-list">
+                                <p class="text-center py-3">Nenhuma cota comprada ainda.</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header bg-success text-white">
+                            <i class="fas fa-trophy"></i> Lista de Ganhadores
+                        </div>
+                        <div class="card-body">
+                            <div class="winners-list" id="winners-list">
+                                <!-- Lista de ganhadores será preenchida via JavaScript -->
+                                <div class="text-center py-4">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Carregando...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-center mt-4">
+                <button class="btn btn-outline-primary" id="admin-login-btn">
+                    <i class="fas fa-lock"></i> Área Administrativa
+                </button>
+            </div>
+        </div>
+        
+        <!-- Área de Login -->
+        <div id="login-area" class="hidden">
+            <div class="row justify-content-center">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header bg-primary text-white text-center">
+                            <h4 class="mb-0">Acesso Restrito</h4>
+                        </div>
+                        <div class="card-body">
+                            <form id="login-form">
+                                <div class="mb-3">
+                                    <label for="cpf" class="form-label">CPF</label>
+                                    <input type="text" class="form-control" id="cpf" placeholder="Digite seu CPF" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="password" class="form-label">Senha</label>
+                                    <input type="password" class="form-control" id="password" placeholder="Digite sua senha" required>
+                                </div>
+                                <button type="submit" class="btn btn-pix w-100">Entrar</button>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="text-center mt-3">
+                        <button class="btn btn-secondary" id="back-to-public">
+                            <i class="fas fa-arrow-left"></i> Voltar para a página inicial
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Área Administrativa -->
+        <div id="admin-area" class="hidden">
+            <h3 class="text-center mb-4">Área Administrativa</h3>
+            
+            <div class="d-flex justify-content-end mb-3">
+                <button class="btn btn-danger" id="logout-btn">
+                    <i class="fas fa-sign-out-alt"></i> Sair
+                </button>
+                <button class="btn btn-secondary ms-2" id="back-to-public-admin">
+                    <i class="fas fa-arrow-left"></i> Voltar para a página inicial
+                </button>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="card mb-4">
+                        <div class="card-header bg-primary text-white">
+                            <i class="fas fa-cog"></i> Configurações
+                        </div>
+                        <div class="card-body">
+                            <form id="settings-form">
+                                <div class="mb-3">
+                                    <label for="admin-pix-key" class="form-label">Chave PIX</label>
+                                    <input type="text" class="form-control" id="admin-pix-key" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="ticket-value-input" class="form-label">Valor da Cota (R$)</label>
+                                    <input type="number" step="0.01" class="form-control" id="ticket-value-input" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="draw-interval" class="form-label">Premiar a cada (cotas)</label>
+                                    <input type="number" class="form-control" id="draw-interval" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="admin-phone" class="form-label">WhatsApp para contato</label>
+                                    <input type="text" class="form-control" id="admin-phone" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="prize-value" class="form-label">Valor do Prêmio (R$)</label>
+                                    <input type="number" step="0.01" class="form-control" id="prize-value" required>
+                                </div>
+                                <button type="submit" class="btn btn-pix w-100">Salvar Configurações</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-8">
+                    <div class="card mb-4">
+                        <div class="card-header bg-success text-white">
+                            <i class="fas fa-chart-line"></i> Estatísticas
+                        </div>
+                        <div class="card-body">
+                            <div class="row text-center">
+                                <div class="col-md-4">
+                                    <div class="p-3 bg-light rounded">
+                                        <h5>Total de Cotas</h5>
+                                        <h3 id="total-tickets" class="text-primary">0</h3>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="p-3 bg-light rounded">
+                                        <h5>Próximo Sorteio</h5>
+                                        <h3 id="next-draw" class="text-success">0/0</h3>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="p-3 bg-light rounded">
+                                        <h5>Ganhadores</h5>
+                                        <h3 id="total-winners" class="text-warning">0</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header bg-info text-white">
+                            <i class="fas fa-users"></i> Participantes
+                        </div>
+                        <div class="card-body">
+                            <button class="btn btn-success mb-3" id="confirm-all-btn">
+                                <i class="fas fa-check-double"></i> Confirmar todas as cotas pendentes
+                            </button>
+                            <div class="participants-list" id="participants-list">
+                                <!-- Lista de participantes será preenchida via JavaScript -->
+                                <p class="text-center py-3">Nenhum participante ainda.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuração do Firebase (substitua com suas próprias configurações)
+        const firebaseConfig = {
+            apiKey: "SUA_API_KEY",
+            authDomain: "seu-projeto.firebaseapp.com",
+            projectId: "seu-projeto",
+            storageBucket: "seu-projeto.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "seu-app-id"
+        };
+        
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        
+        // Elementos da DOM
+        const publicArea = document.getElementById('public-area');
+        const loginArea = document.getElementById('login-area');
+        const adminArea = document.getElementById('admin-area');
+        const adminLoginBtn = document.getElementById('admin-login-btn');
+        const backToPublicBtn = document.getElementById('back-to-public');
+        const backToPublicAdminBtn = document.getElementById('back-to-public-admin');
+        const loginForm = document.getElementById('login-form');
+        const logoutBtn = document.getElementById('logout-btn');
+        const settingsForm = document.getElementById('settings-form');
+        // Removed redundant declaration of copyPixBtn
+        const notification = document.getElementById('notification');
+        
+        // Dados iniciais
+        let appSettings = {
+            pixKey: "123.456.789-00", // Chave Pix padrão
+            ticketValue: 10.00, // Valor padrão da cota
+            drawInterval: 50, // Intervalo padrão para sorteio
+            adminPhone: "(11) 99999-9999", // WhatsApp padrão
+            prizeValue: 1000.00 // Valor padrão do prêmio
+        };
+        
+        let participants = [
+            // Exemplo de estrutura:
+            // {
+            //   name: "Nome do Cliente",
+            //   phone: "(99) 99999-9999",
+            //   tickets: [
+            //     { number: 1, paymentConfirmed: false },
+            //     { number: 2, paymentConfirmed: true }
+            //   ]
+            // }
+        ];
+        let winners = [];
+        
+        let clientTickets = []; // Cotasp do cliente
+
+        const ticketQtyInput = document.getElementById('ticket-qty');
+        const totalValueSpan = document.getElementById('total-value');
+        const buyTicketsBtn = document.getElementById('buy-tickets-btn');
+        const copyPixBtn = document.getElementById('copy-pix');
+
+        ticketQtyInput.addEventListener('input', function() {
+            const qty = parseInt(ticketQtyInput.value) || 0;
+            if (qty > 0) {
+                const total = qty * appSettings.ticketValue;
+                totalValueSpan.textContent = `R$ ${total.toFixed(2)}`;
+                buyTicketsBtn.style.display = 'block';
+                copyPixBtn.style.display = 'none';
+            } else {
+                totalValueSpan.textContent = 'R$ --,--';
+                buyTicketsBtn.style.display = 'none';
+                copyPixBtn.style.display = 'none';
+            }
+        });
+
+        buyTicketsBtn.addEventListener('click', function() {
+            const qty = parseInt(ticketQtyInput.value) || 0;
+            if (qty > 0) {
+                clientTickets = [];
+                for (let i = 0; i < qty; i++) {
+                    clientTickets.push({
+                        number: nextTicketNumber++,
+                        paymentConfirmed: false
+                    });
+                }
+                // Adiciona o cliente à lista de participantes (simulação: nome fixo)
+                let existing = participants.find(p => p.name === "Cliente");
+                if (existing) {
+                    existing.tickets = existing.tickets.concat(clientTickets);
+                } else {
+                    participants.push({
+                        name: "Cliente",
+                        phone: "(00) 00000-0000",
+                        tickets: [...clientTickets]
+                    });
+                }
+                renderClientTickets(clientTickets);
+                copyPixBtn.style.display = 'inline-block';
+                showNotification('Cotas geradas! Agora copie a chave PIX e envie o comprovante.');
+                renderParticipantsList(participants); // Atualiza admin
+            }
+        });
+        
+        // Inicializar a aplicação
+        function initApp() {
+            // Elementos da DOM
+            const copyPixBtn = document.getElementById('copy-pix');
+            
+            // Verificar se há um usuário logado
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    showAdminArea();
+                    loadAdminData();
+                } else {
+                    showPublicArea();
+                }
+            });
+            
+            // Carregar dados públicos
+            loadPublicData();
+            
+            // Event Listeners
+            adminLoginBtn.addEventListener('click', showLoginArea);
+            backToPublicBtn.addEventListener('click', showPublicArea);
+            if (backToPublicAdminBtn) {
+                backToPublicAdminBtn.addEventListener('click', showPublicArea);
+            }
+            loginForm.addEventListener('submit', handleLogin);
+            logoutBtn.addEventListener('click', handleLogout);
+            settingsForm.addEventListener('submit', saveSettings);
+            copyPixBtn.addEventListener('click', copyPixKey);
+        }
+        
+        // Carregar dados públicos do Firestore
+        function loadPublicData() {
+            // Simulação de dados (substituir por chamadas reais ao Firestore)
+            document.getElementById('pix-key').textContent = appSettings.pixKey;
+            document.getElementById('ticket-value').textContent = `R$ ${appSettings.ticketValue.toFixed(2)}`;
+            document.getElementById('admin-whatsapp').textContent = appSettings.adminPhone;
+            document.getElementById('prize-value-public').textContent = `R$ ${Number(appSettings.prizeValue).toFixed(2)}`;
+            updateWhatsappLink(appSettings.adminPhone);
+
+            // Ganhadores iniciais fictícios para passar confiança
+            const initialWinners = [
+                { name: "Carlos Silva", phone: "*****1234" },
+                { name: "Mariana Oliveira", phone: "*****5678" },
+                { name: "João Santos", phone: "*****9012" }
+            ];
+            renderWinnersList(initialWinners);
+
+            // Remova esta simulação:
+            // const clientTickets = [
+            //     { number: 12, paymentConfirmed: false },
+            //     { number: 15, paymentConfirmed: true }
+            // ];
+            // renderClientTickets(clientTickets);
+
+            // Adicione:
+            renderClientTickets(clientTickets);
+        }
+        
+        // Carregar dados administrativos
+        function loadAdminData() {
+            renderParticipantsList(participants);
+
+            // Atualizar estatísticas
+            let totalTickets = participants.reduce((sum, p) => sum + p.tickets.length, 0);
+            document.getElementById('total-tickets').textContent = totalTickets;
+            document.getElementById('next-draw').textContent = `${totalTickets}/${appSettings.drawInterval}`;
+            document.getElementById('total-winners').textContent = participants.reduce((sum, p) =>
+                sum + p.tickets.filter(t => t.paymentConfirmed && t.number % appSettings.drawInterval === 0).length, 0
+            );
+        }
+        
+        // Renderizar lista de ganhadores
+        function renderWinnersList(winners) {
+            const winnersList = document.getElementById('winners-list');
+            winnersList.innerHTML = '';
+            
+            if (winners.length === 0) {
+                winnersList.innerHTML = '<p class="text-center py-3">Ainda não há ganhadores.</p>';
+                return;
+            }
+            
+            winners.forEach(winner => {
+                const winnerElement = document.createElement('div');
+                winnerElement.className = 'winner-item';
+                winnerElement.innerHTML = `
+                    <div class="d-flex justify-content-between">
+                        <strong>${winner.name}</strong>
+                        <span class="text-muted">${winner.phone}</span>
+                    </div>
+                `;
+                winnersList.appendChild(winnerElement);
+            });
+        }
+        
+        // Renderizar lista de participantes
+        function renderParticipantsList(participants) {
+            const participantsList = document.getElementById('participants-list');
+            participantsList.innerHTML = '';
+            if (participants.length === 0) {
+                participantsList.innerHTML = '<p class="text-center py-3">Nenhum participante ainda.</p>';
+                return;
+            }
+            participants.forEach((participant, pIdx) => {
+                participant.tickets.forEach((ticket, tIdx) => {
+                    const item = document.createElement('div');
+                    item.className = `participant-item mb-2 p-2 rounded ${ticket.paymentConfirmed ? 'bg-light' : 'bg-warning bg-opacity-25'}`;
+                    item.innerHTML = `
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>${participant.name}</strong> <small class="text-muted">${participant.phone}</small>
+                                <br>
+                                <span>Cota #${ticket.number}</span>
+                            </div>
+                            <div>
+                                ${ticket.paymentConfirmed ? 
+                                    '<span class="badge bg-success"><i class="fas fa-check"></i> Confirmada</span>' : 
+                                    `<button class="btn btn-sm btn-success confirm-payment" data-pidx="${pIdx}" data-tidx="${tIdx}"><i class="fas fa-check"></i> Confirmar</button>`
+                                }
+                            </div>
+                        </div>
+                    `;
+                    participantsList.appendChild(item);
+                });
+            });
+
+            // Botão individual
+            document.querySelectorAll('.confirm-payment').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const pIdx = this.getAttribute('data-pidx');
+                    const tIdx = this.getAttribute('data-tidx');
+                    participants[pIdx].tickets[tIdx].paymentConfirmed = true;
+                    renderParticipantsList(participants);
+                    // Atualiza cotas do cliente
+                    if (participants[pIdx].name === "Cliente") {
+                        renderClientTickets(participants[pIdx].tickets);
+                        checkPrize(participants[pIdx].tickets[tIdx]);
+                    }
+                    showNotification('Cota confirmada!', 'success');
+                });
+            });
+        }
+        
+        // Renderizar lista de cotas do cliente
+        function renderClientTickets(tickets) {
+            const list = document.getElementById('client-tickets-list');
+            list.innerHTML = '';
+            if (!tickets || tickets.length === 0) {
+                list.innerHTML = '<p class="text-center py-3">Nenhuma cota comprada ainda.</p>';
+                return;
+            }
+            list.innerHTML = '<h6 class="mb-3">Seus números:</h6>';
+            tickets.forEach(ticket => {
+                list.innerHTML += `
+                    <div class="d-flex justify-content-between align-items-center mb-2 p-2 rounded ${ticket.paymentConfirmed ? 'bg-light' : 'bg-warning bg-opacity-25'}">
+                        <span><strong>Número da cota:</strong> ${ticket.number}</span>
+                        <span class="badge ${ticket.paymentConfirmed ? 'bg-success' : 'bg-warning text-dark'}">
+                            ${ticket.paymentConfirmed ? 'Confirmada' : 'Pendente'}
+                        </span>
+                    </div>
+                `;
+            });
+        }
+        
+        // Mostrar área pública
+        function showPublicArea() {
+            publicArea.style.display = 'block';
+            loginArea.style.display = 'none';
+            adminArea.style.display = 'none';
+            
+            // Atualizar dados públicos
+            loadPublicData();
+        }
+        
+        // Mostrar área de login
+        function showLoginArea() {
+            publicArea.style.display = 'none';
+            loginArea.style.display = 'block';
+            adminArea.style.display = 'none';
+        }
+        
+        // Mostrar área administrativa
+        function showAdminArea() {
+            publicArea.style.display = 'none';
+            loginArea.style.display = 'none';
+            adminArea.style.display = 'block';
+        }
+        
+        // Manipular login
+        async function handleLogin(event) {
+            event.preventDefault();
+
+            const cpf = document.getElementById('cpf').value;
+            const password = document.getElementById('password').value;
+
+            // Validação fixa do admin
+            if (cpf === "038.594.593-09" && password === "Pdb100623@") {
+                showNotification('Login realizado com sucesso!', 'success');
+                showAdminArea();
+                loadAdminData();
+            } else {
+                showNotification('CPF ou senha incorretos.', 'error');
+            }
+        }
+        
+        // Manipular logout
+        async function handleLogout() {
+            try {
+                await auth.signOut();
+                showPublicArea();
+            } catch (error) {
+                showNotification('Erro ao fazer logout: ' + error.message, 'error');
+            }
+        }
+        
+        // Salvar configurações
+        async function saveSettings(event) {
+            event.preventDefault();
+            
+            const pixKey = document.getElementById('admin-pix-key').value;
+            const ticketValue = parseFloat(document.getElementById('ticket-value-input').value);
+            const drawInterval = parseInt(document.getElementById('draw-interval').value);
+            const adminPhone = document.getElementById('admin-phone').value;
+            const prizeValue = parseFloat(document.getElementById('prize-value').value);
+            
+            // Validações simples
+            if (!pixKey || !ticketValue || !drawInterval || !adminPhone || !prizeValue) {
+                return showNotification('Todos os campos são obrigatórios.', 'error');
+            }
+            
+            try {
+                // Salvar configurações (substitua pela sua lógica de salvamento)
+                appSettings = { pixKey, ticketValue, drawInterval, adminPhone, prizeValue };
+                
+                showNotification('Configurações salvas com sucesso!', 'success');
+            } catch (error) {
+                showNotification('Erro ao salvar configurações: ' + error.message, 'error');
+            }
+        }
+        
+        // Copiar chave PIX
+        function copyPixKey() {
+            const pixKey = appSettings.pixKey;
+            navigator.clipboard.writeText(pixKey)
+                .then(() => showNotification('Chave PIX copiada para a área de transferência!', 'success'))
+                .catch(err => showNotification('Erro ao copiar chave PIX: ' + err.message, 'error'));
+        }
+        
+        // Mostrar notificações
+        function showNotification(message, type = 'success') {
+            notification.textContent = message;
+            notification.style.display = 'block';
+            
+            if (type === 'success') {
+                notification.style.backgroundColor = '#4caf50';
+            } else {
+                notification.style.backgroundColor = '#f44336';
+            }
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+        
+        // Atualizar link do WhatsApp
+        function updateWhatsappLink(phoneNumber) {
+            const link = `https://wa.me/${phoneNumber.replace(/[^0-9]/g, '')}`;
+            document.getElementById('admin-whatsapp-link').setAttribute('href', link);
+        }
+        
+        // Máscara para CPF
+        document.getElementById('cpf').addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+            if (value.length > 11) value = value.slice(0, 11);
+            value = value.replace(/(\d{3})(\d)/, '$1.$2');
+            value = value.replace(/(\d{3})(\d)/, '$1.$2');
+            value = value.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+            e.target.value = value;
+        });
+        
+        // Iniciar aplicação
+        initApp();
+
+        const confirmAllBtn = document.getElementById('confirm-all-btn');
+        if (confirmAllBtn) {
+            confirmAllBtn.addEventListener('click', function() {
+                participants.forEach(participant => {
+                    participant.tickets.forEach(ticket => {
+                        ticket.paymentConfirmed = true;
+                        if (participant.name === "Cliente") checkPrize(ticket);
+                    });
+                });
+                renderParticipantsList(participants);
+                // Atualiza cotas do cliente
+                let cliente = participants.find(p => p.name === "Cliente");
+                if (cliente) renderClientTickets(cliente.tickets);
+                showNotification('Todas as cotas foram confirmadas!', 'success');
+            });
+        }
+
+        let nextTicketNumber = 1;
+
+        function checkPrize(ticket) {
+            // Suponha que a cota premiada seja a cada X cotas (appSettings.drawInterval)
+            if (ticket.number % appSettings.drawInterval === 0) {
+                showNotification(`Parabéns! Você ganhou o prêmio de R$ ${appSettings.prizeValue.toFixed(2)}!`, 'success');
+            } else {
+                showNotification('Poxa, não foi dessa vez. Obrigado por participar!', 'error');
+            }
+        }
+    </script>
+</body>
+</html>
